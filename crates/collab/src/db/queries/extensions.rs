@@ -281,7 +281,9 @@ impl Database {
                     extension_version::ActiveModel {
                         extension_id: ActiveValue::Set(extension.id),
                         published_at: ActiveValue::Set(version.published_at),
-                        version: ActiveValue::Set(version.version.to_string()),
+                        version: ActiveValue::Set(std::string::ToString::to_string(
+                            &version.version,
+                        )),
                         authors: ActiveValue::Set(version.authors.join(", ")),
                         repository: ActiveValue::Set(version.repository.clone()),
                         description: ActiveValue::Set(version.description.clone()),
