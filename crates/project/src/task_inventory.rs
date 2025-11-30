@@ -228,7 +228,7 @@ impl TaskSourceKind {
                 id_base,
                 directory_in_worktree,
             } => {
-                format!("{id_base}_{id}_{}", directory_in_worktree.as_unix_str())
+                format!("{id_base}_{id}_{}", directory_in_worktree.as_str())
             }
             Self::Language { name } => format!("language_{name}"),
             Self::Lsp {
@@ -1182,7 +1182,7 @@ mod tests {
         let worktree_id = WorktreeId::from_usize(0);
         let local_worktree_location = SettingsLocation {
             worktree_id,
-            path: rel_path("foo"),
+            path: RelPath::new("foo").unwrap(),
         };
         inventory.update(cx, |inventory, _| {
             inventory
@@ -1476,7 +1476,7 @@ mod tests {
                 .update_file_based_tasks(
                     TaskSettingsLocation::Worktree(SettingsLocation {
                         worktree_id: worktree_1,
-                        path: rel_path(".zed"),
+                        path: RelPath::new(".zed").unwrap(),
                     }),
                     Some(&mock_tasks_from_names(
                         worktree_1_tasks.iter().map(|(_, name)| name.as_str()),
@@ -1487,7 +1487,7 @@ mod tests {
                 .update_file_based_tasks(
                     TaskSettingsLocation::Worktree(SettingsLocation {
                         worktree_id: worktree_2,
-                        path: rel_path(".zed"),
+                        path: RelPath::new(".zed").unwrap(),
                     }),
                     Some(&mock_tasks_from_names(
                         worktree_2_tasks.iter().map(|(_, name)| name.as_str()),

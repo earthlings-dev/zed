@@ -137,9 +137,7 @@ pub fn selections_creases(
             None
         };
         let language_name = language_name.as_deref().unwrap_or("");
-        let filename = snapshot
-            .file_at(range.start)
-            .map(|file| file.full_path(cx).to_string_lossy().to_string());
+        let filename = snapshot.file_at(range.start).map(|file| file.full_path(cx));
         let text = if language_name == "markdown" {
             selected_text
                 .lines()
@@ -189,9 +187,9 @@ pub fn selections_creases(
             let start_line = range.start.row + 1;
             let end_line = range.end.row + 1;
             if start_line == end_line {
-                format!("{path}, Line {start_line}")
+                format!("{}, Line {}", path.display(), start_line)
             } else {
-                format!("{path}, Lines {start_line} to {end_line}")
+                format!("{}, Lines {} to {}", path.display(), start_line, end_line)
             }
         } else {
             "Quoted selection".to_string()

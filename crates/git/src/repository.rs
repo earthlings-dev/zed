@@ -12,7 +12,6 @@ use parking_lot::Mutex;
 use rope::Rope;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::io::prelude::*;
 use std::process::{ExitStatus, Stdio};
@@ -720,7 +719,7 @@ impl GitRepository for RealGitRepository {
             let mut newline = [b'\0'];
             for (path, status_code) in changes {
                 // git-show outputs `/`-delimited paths even on Windows.
-                let Some(rel_path) = RelPath::unix(path).log_err() else {
+                let Ok(rel_path) = RelPath::new(path) else {
                     continue;
                 };
 
@@ -829,7 +828,7 @@ impl GitRepository for RealGitRepository {
                 .current_dir(&working_directory?)
                 .envs(env.iter())
                 .args(["checkout", &commit, "--"])
-                .args(paths.iter().map(|path| path.as_unix_str()))
+                .args(paths.iter().map(|path| path.as_str()))
                 .output()
                 .await?;
             anyhow::ensure!(
@@ -921,7 +920,7 @@ impl GitRepository for RealGitRepository {
                         .current_dir(&working_directory)
                         .envs(env.iter())
                         .args(["update-index", "--add", "--cacheinfo", "100644", sha])
-                        .arg(path.as_unix_str())
+                        .arg(path.as_str())
                         .output()
                         .await?;
 
@@ -936,7 +935,7 @@ impl GitRepository for RealGitRepository {
                         .current_dir(&working_directory)
                         .envs(env.iter())
                         .args(["update-index", "--force-remove"])
-                        .arg(path.as_unix_str())
+                        .arg(path.as_str())
                         .output()
                         .await?;
                     anyhow::ensure!(
@@ -1254,7 +1253,7 @@ impl GitRepository for RealGitRepository {
                         .current_dir(&working_directory?)
                         .envs(env.iter())
                         .args(["update-index", "--add", "--remove", "--"])
-                        .args(paths.iter().map(|p| p.as_unix_str()))
+                        .args(paths.iter().map(|p| p.as_str()))
                         .output()
                         .await?;
                     anyhow::ensure!(
@@ -1283,7 +1282,7 @@ impl GitRepository for RealGitRepository {
                         .current_dir(&working_directory?)
                         .envs(env.iter())
                         .args(["reset", "--quiet", "--"])
-                        .args(paths.iter().map(|p| p.as_std_path()))
+                        .args(paths.iter().map(|p| p.as_ref()))
                         .output()
                         .await?;
 
@@ -1312,7 +1311,7 @@ impl GitRepository for RealGitRepository {
                     .args(["stash", "push", "--quiet"])
                     .arg("--include-untracked");
 
-                cmd.args(paths.iter().map(|p| p.as_unix_str()));
+                cmd.args(paths.iter().map(|p| p.as_ref()));
 
                 let output = cmd.output().await?;
 
@@ -1818,7 +1817,7 @@ fn git_status_args(path_prefixes: &[RepoPath]) -> Vec<OsString> {
         if path_prefix.is_empty() {
             Path::new(".").into()
         } else {
-            path_prefix.as_std_path().into()
+            path_prefix.as_os_str().into()
         }
     }));
     args
@@ -2074,7 +2073,7 @@ pub struct RepoPath(pub Arc<RelPath>);
 
 impl RepoPath {
     pub fn new<S: AsRef<str> + ?Sized>(s: &S) -> Result<Self> {
-        let rel_path = RelPath::unix(s.as_ref())?;
+        let rel_path = RelPath::new(s)?;
         Ok(rel_path.into())
     }
 
@@ -2084,25 +2083,19 @@ impl RepoPath {
     }
 
     pub fn from_std_path(path: &Path, path_style: PathStyle) -> Result<Self> {
-        let rel_path = RelPath::new(path, path_style)?;
-        Ok(Self(rel_path.as_ref().into()))
+        let rel_path = RelPath::from_std_path(path, path_style)?;
+        Ok(rel_path.into())
     }
 }
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn repo_path<S: AsRef<str> + ?Sized>(s: &S) -> RepoPath {
-    RepoPath(RelPath::unix(s.as_ref()).unwrap().into())
+    RepoPath(RelPath::new(s).unwrap().into())
 }
 
 impl From<&RelPath> for RepoPath {
     fn from(value: &RelPath) -> Self {
         RepoPath(value.into())
-    }
-}
-
-impl<'a> From<Cow<'a, RelPath>> for RepoPath {
-    fn from(value: Cow<'a, RelPath>) -> Self {
-        value.as_ref().into()
     }
 }
 
@@ -2126,11 +2119,11 @@ impl std::ops::Deref for RepoPath {
     }
 }
 
-// impl AsRef<Path> for RepoPath {
-//     fn as_ref(&self) -> &Path {
-//         RelPath::as_ref(&self.0)
-//     }
-// }
+impl AsRef<Path> for RepoPath {
+    fn as_ref(&self) -> &Path {
+        RelPath::as_ref(&self.0)
+    }
+}
 
 #[derive(Debug)]
 pub struct RepoPathDescendants<'a>(pub &'a RepoPath);
